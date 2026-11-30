@@ -1364,11 +1364,22 @@ function SpcMaxiResultadoContent({
         "valor-limite-credito"
       ];
 
+  const gastoEstimadoPjDetalhes =
+    spcData?.["insumo-gasto-estimado-pj-atualizado"]?.[
+      "detalhe-insumo-gasto-estimado-pj-atualizado"
+    ];
+  const gastoEstimadoPjAtualizadoValor = Array.isArray(gastoEstimadoPjDetalhes)
+    ? gastoEstimadoPjDetalhes.find((detalhe: any) => detalhe?.valor != null)
+        ?.valor
+    : undefined;
+
   const gastoEstimadoPjValue = isPessoaFisica
     ? null
-    : (spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
+    : (gastoEstimadoPjAtualizadoValor ??
+      spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
         "valor"
-      ] ?? spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
+      ] ??
+      spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
 
   const quantidadeFuncionariosValue = isPessoaFisica
     ? null

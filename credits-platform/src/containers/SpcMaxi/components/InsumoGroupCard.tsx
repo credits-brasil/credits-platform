@@ -22,6 +22,9 @@ export function InsumoGroupCard({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const Icon = group.icon;
 
+  // Nothing left to request in this section (e.g. all insumos are product defaults).
+  if (group.items.length === 0) return null;
+
   return (
     <>
       <div className="h-full rounded-xl border border-gray-200 bg-white p-3">
