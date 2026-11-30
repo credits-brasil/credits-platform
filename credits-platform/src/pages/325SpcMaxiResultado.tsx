@@ -8,6 +8,7 @@ import {
 } from "@/components";
 import { ConsultasRealizadasSection } from "@/containers/SpcMaxiResultado/components/ConsultasRealizadasSection";
 import { GovernancaSection, hasGovernancaData } from "@/containers/SpcMaxiResultado/components/GovernancaSection";
+import { toArray } from "@/containers/SpcMaxiResultado/components/GrupoEconomicoBlock";
 import { HeaderSection } from "@/containers/SpcMaxiResultado/components/HeaderSection";
 import { HistoricoOperacoesScrSection, hasHistoricoScrData } from "@/containers/SpcMaxiResultado/components/HistoricoOperacoesScrSection";
 import { InformacoesCadastraisSection } from "@/containers/SpcMaxiResultado/components/InformacoesCadastraisSection";
@@ -1364,11 +1365,21 @@ function SpcMaxiResultadoContent({
         "valor-limite-credito"
       ];
 
+  const gastoEstimadoPjDetalhes =
+    spcData?.["insumo-gasto-estimado-pj-atualizado"]?.[
+      "detalhe-insumo-gasto-estimado-pj-atualizado"
+    ];
+  const gastoEstimadoPjAtualizadoValor = toArray<any>(
+    gastoEstimadoPjDetalhes,
+  ).find((detalhe) => detalhe?.valor != null)?.valor;
+
   const gastoEstimadoPjValue = isPessoaFisica
     ? null
-    : (spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
+    : (gastoEstimadoPjAtualizadoValor ??
+      spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
         "valor"
-      ] ?? spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
+      ] ??
+      spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
 
   const quantidadeFuncionariosValue = isPessoaFisica
     ? null
