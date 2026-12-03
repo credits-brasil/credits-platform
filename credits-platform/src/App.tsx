@@ -21,6 +21,8 @@ import SpcMaisPage from "@/pages/695SpcMais";
 import SpcMaisResultadoPage from "@/pages/695SpcMaisResultado";
 import SpcPositivoIntermediarioPjPage from "@/pages/629SpcPositivoIntermediarioPj";
 import SpcPositivoIntermediarioPjResultadoPage from "@/pages/629SpcPositivoIntermediarioPjResultado";
+import SpcPositivoIntermediariaPjPage from "@/pages/678SpcPositivoIntermediariaPj";
+import SpcPositivoIntermediariaPjResultadoPage from "@/pages/678SpcPositivoIntermediariaPjResultado";
 import NotFound from "@/pages/not-found";
 import ConsultationViewerPage from "@/pages/ConsultationViewer";
 import { CONSULTATION_VIEWER_PATH } from "@/lib/consultationViewer";
@@ -357,6 +359,8 @@ function Router({
         <Route path="/credito-risco/323-novo-spc-mix-mais/resultado" component={SpcMixMaisResultadoPage} />
         <Route path="/credito-risco/337-spc-relatorio-pj" component={SpcRelatorioPage} />
         <Route path="/credito-risco/337-spc-relatorio-pj/resultado" component={SpcRelatorioResultadoPage} />
+        <Route path="/credito-risco/678-spc-positivo-intermediaria-pj" component={SpcPositivoIntermediariaPjPage} />
+        <Route path="/credito-risco/678-spc-positivo-intermediaria-pj/resultado" component={SpcPositivoIntermediariaPjResultadoPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

@@ -14,6 +14,7 @@ const SEARCH_PATHS = [
   "668-spc-avancada-pj",
   "323-novo-spc-mix-mais",
   "337-spc-relatorio-pj",
+  "678-spc-positivo-intermediaria-pj",
 ].map((product) => `/credito-risco/${product}`);
 
 interface LayoutProps {

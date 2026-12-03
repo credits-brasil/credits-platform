@@ -7,12 +7,19 @@ describe("findResultProductCode", () => {
     expect(findResultProductCode("325 SPC MAXI")).toBe("325");
     expect(findResultProductCode("668 SPC AVANÇADA PJ")).toBe("668");
     expect(findResultProductCode("323-spc-mix-mais")).toBe("323");
+    expect(findResultProductCode("678 SPC + POSITIVO INTERMEDIÁRIA PJ")).toBe("678");
   });
 
   it("falls back to the product name, ignoring case and accents", () => {
     expect(findResultProductCode("SPC Positivo Intermediário PJ")).toBe("629");
     expect(findResultProductCode("spc relatório pj")).toBe("337");
     expect(findResultProductCode("SPC MAXI")).toBe("325");
+  });
+
+  it("tells 678 INTERMEDIÁRIA apart from 629 INTERMEDIÁRIO", () => {
+    expect(findResultProductCode("SPC + POSITIVO INTERMEDIARIA PJ")).toBe("678");
+    expect(findResultProductCode("spc positivo intermediária pj")).toBe("678");
+    expect(findResultProductCode("SPC POSITIVO INTERMEDIARIO PJ")).toBe("629");
   });
 
   it("does not confuse SPC MIX MAIS with SPC MAIS", () => {

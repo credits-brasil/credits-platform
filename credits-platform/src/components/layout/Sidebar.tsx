@@ -70,6 +70,10 @@ const menuGroups: MenuGroup[] = [
             label: "337 - SPC RELATÓRIO PJ",
             path: "/credito-risco/337-spc-relatorio-pj",
           },
+          {
+            label: "678 - SPC + POSITIVO INTERMEDIÁRIA PJ",
+            path: "/credito-risco/678-spc-positivo-intermediaria-pj",
+          },
         ],
       },
     ],
