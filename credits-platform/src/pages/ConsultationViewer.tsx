@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import SpcMaxiResultadoPage, { type ConsultationSnapshot } from "@/pages/325SpcMaxiResultado";
+import { ConsultationErrorCard } from "@/components/ConsultationErrorCard";
 import { getResultProduct, type SpcResultProduct } from "@/constants/result-products";
 import { StickyIdentificationProvider } from "@/hooks/useStickyIdentification";
 import { findResultProductCode } from "@/utils/findResultProductCode";
 import {
   VIEWER_MESSAGE,
   describeReceivedData,
+  getFailureMessage,
   getManagerTargetOrigins,
   getSpcData,
   isAllowedManagerOrigin,
@@ -15,6 +17,8 @@ import {
 type ViewerState =
   | { status: "waiting" }
   | { status: "error"; message: string }
+  /** A failed order: the error screen the operator saw. */
+  | { status: "failed"; key: string; message: string }
   | {
       status: "ready";
       key: string;
@@ -64,17 +68,26 @@ export default function ConsultationViewerPage() {
         return;
       }
 
+      const code = findResultProductCode(payload.productName) ?? "325";
+      const product = getResultProduct(code);
+      const key = `${payload.document}-${payload.consultedAt}`;
+
+      if (payload.status === "FAILED") {
+        const message = getFailureMessage(payload, product?.name ?? payload.productName);
+        setState({ status: "failed", key, message });
+        return;
+      }
+
       const spc = getSpcData(payload);
       if (!spc) {
         fail(`${INVALID_PAYLOAD_MESSAGE} Formato recebido: ${describeReceivedData(payload)}.`);
         return;
       }
 
-      const code = findResultProductCode(payload.productName) ?? "325";
       setState({
         status: "ready",
-        key: `${payload.document}-${payload.consultedAt}`,
-        product: getResultProduct(code),
+        key,
+        product,
         snapshot: {
           request: {
             document: payload.document,
@@ -95,7 +108,7 @@ export default function ConsultationViewerPage() {
     return () => window.removeEventListener("message", handleMessage);
   }, [isEmbedded]);
 
-  const renderedKey = state.status === "ready" ? state.key : null;
+  const renderedKey = state.status === "ready" || state.status === "failed" ? state.key : null;
   useEffect(() => {
     const origin = managerOriginRef.current;
     if (!renderedKey || !origin) return;
@@ -122,6 +135,19 @@ export default function ConsultationViewerPage() {
 
   if (state.status === "error") {
     return <ViewerMessage title="Não foi possível exibir o relatório" description={state.message} />;
+  }
+
+  // Same wrappers as the report below. Read-only: no "Voltar para consulta" button.
+  if (state.status === "failed") {
+    return (
+      <div className="min-h-screen bg-background">
+        <main className="px-25 py-6 lg:px-10">
+          <div className="mx-auto w-full px-7.5">
+            <ConsultationErrorCard message={state.message} />
+          </div>
+        </main>
+      </div>
+    );
   }
 
   // Same wrappers and spacing as the app Layout, without sidebar and header, so the

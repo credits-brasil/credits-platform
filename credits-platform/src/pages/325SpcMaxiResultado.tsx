@@ -2,6 +2,7 @@ import { ScoreIndicator, AnimatedScoreIndicator } from "@/components/ScoreIndica
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { PrintCover } from "@/components/PrintCover";
+import { ConsultationErrorCard } from "@/components/ConsultationErrorCard";
 import { Eye, Search } from "lucide-react";
 import {
   PercentageProgressIndicatorComponent,
@@ -1918,27 +1919,14 @@ function SpcMaxiResultadoContent({
 
   if (isError) {
     return (
-      <div className="flex min-h-[500px] items-center justify-center">
-        <div className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 p-5">
-          <p className="font-semibold text-red-700">
-            Erro ao realizar consulta
-          </p>
-
-          <p className="mt-2 text-sm text-red-600">
-            {error instanceof Error
-              ? error.message
-              : "Não há dados disponíveis."}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => navigate(searchPath)}
-            className="mt-4 rounded-lg bg-[#243871] px-4 py-2 text-sm font-semibold text-white"
-          >
-            Voltar para consulta
-          </button>
-        </div>
-      </div>
+      <ConsultationErrorCard
+        message={
+          error instanceof Error
+            ? error.message
+            : "Não há dados disponíveis."
+        }
+        onBack={() => navigate(searchPath)}
+      />
     );
   }
 
