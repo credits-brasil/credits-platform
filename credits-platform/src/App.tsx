@@ -24,6 +24,11 @@ import SpcPositivoIntermediarioPjResultadoPage from "@/pages/629SpcPositivoInter
 import NotFound from "@/pages/not-found";
 import ConsultationViewerPage from "@/pages/ConsultationViewer";
 import { CONSULTATION_VIEWER_PATH } from "@/lib/consultationViewer";
+import {
+  LoginResult,
+  parseLoginOtpChallenge,
+  VerifyLoginOtpResult,
+} from "@/lib/loginOtp";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -300,12 +305,14 @@ function Router({
   isAuthenticated,
   hasAcceptedTerms,
   onLogin,
+  onVerifyLoginOtp,
   onLogout,
   onAcceptTerms,
 }: {
   isAuthenticated: boolean;
   hasAcceptedTerms: boolean;
-  onLogin: (username: string, password: string) => Promise<string | null>;
+  onLogin: (username: string, password: string) => Promise<LoginResult>;
+  onVerifyLoginOtp: (challengeToken: string, code: string) => Promise<VerifyLoginOtpResult>;
   onLogout: () => void;
   onAcceptTerms: () => Promise<boolean>;
 }) {
@@ -313,7 +320,7 @@ function Router({
     return (
       <Switch>
         <Route path="/">
-          <LoginPage onLogin={onLogin} />
+          <LoginPage onLogin={onLogin} onVerifyLoginOtp={onVerifyLoginOtp} />
         </Route>
         <Route component={LoginRedirect} />
       </Switch>
@@ -374,7 +381,26 @@ function App() {
     return storedUser ? storedUser.acceptedTerms !== false : true;
   });
 
-  const handleLogin = async (username: string, password: string) => {
+  /** Guarda a sessão devolvida pela API e marca o usuário como autenticado. */
+  const storeSession = (session: UserSession | undefined): string | null => {
+    if (!session?.accessToken || !session?.user) {
+      return "Não foi possível autenticar.";
+    }
+
+    const acceptedTerms = session.user.acceptedTerms ?? false;
+
+    localStorage.setItem(AUTH_STORAGE_KEY, "true");
+    localStorage.setItem(AUTH_TOKEN_KEY, session.accessToken);
+    localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, session.refreshToken);
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ ...session.user, acceptedTerms }));
+    markUserActivity();
+    setIsAuthenticated(true);
+    setHasAcceptedTerms(acceptedTerms);
+    return null;
+  };
+
+  /** 1ª etapa: e-mail e senha. Em caso de sucesso a API envia o código OTP por e-mail. */
+  const handleLogin = async (username: string, password: string): Promise<LoginResult> => {
     try {
       const response = await fetch(`${API_URL}/api/auth/user/login`, {
         method: "POST",
@@ -385,27 +411,53 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        return loginErrorMessage(data?.message ?? null);
+        return { status: "error", message: loginErrorMessage(data?.message ?? null) };
       }
 
-      const session = data.session as UserSession;
-
-      if (!session?.accessToken || !session?.user) {
-        return "Não foi possível autenticar.";
+      const challenge = parseLoginOtpChallenge(data);
+      if (challenge) {
+        return { status: "otp", challenge };
       }
 
-      const acceptedTerms = session.user.acceptedTerms ?? false;
-
-      localStorage.setItem(AUTH_STORAGE_KEY, "true");
-      localStorage.setItem(AUTH_TOKEN_KEY, session.accessToken);
-      localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, session.refreshToken);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ ...session.user, acceptedTerms }));
-      markUserActivity();
-      setIsAuthenticated(true);
-      setHasAcceptedTerms(acceptedTerms);
-      return null;
+      const sessionError = storeSession(data.session as UserSession | undefined);
+      return sessionError ? { status: "error", message: sessionError } : { status: "success" };
     } catch {
-      return "Não foi possível autenticar.";
+      return { status: "error", message: "Não foi possível autenticar." };
+    }
+  };
+
+  /** 2ª etapa: valida o código OTP recebido por e-mail e cria a sessão. */
+  const handleVerifyLoginOtp = async (
+    challengeToken: string,
+    code: string,
+  ): Promise<VerifyLoginOtpResult> => {
+    try {
+      const response = await fetch(`${API_URL}/api/auth/user/login/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeToken, code }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return {
+          status: "error",
+          message: data?.message ?? "Código inválido. Confira os 6 dígitos e tente novamente.",
+          restart: response.status === 410,
+        };
+      }
+
+      const sessionError = storeSession(data.session as UserSession | undefined);
+      return sessionError
+        ? { status: "error", message: sessionError, restart: true }
+        : { status: "success" };
+    } catch {
+      return {
+        status: "error",
+        message: "Não foi possível validar o código. Tente novamente.",
+        restart: false,
+      };
     }
   };
 
@@ -465,6 +517,7 @@ function App() {
                 isAuthenticated={isAuthenticated}
                 hasAcceptedTerms={hasAcceptedTerms}
                 onLogin={handleLogin}
+                onVerifyLoginOtp={handleVerifyLoginOtp}
                 onLogout={handleLogout}
                 onAcceptTerms={handleAcceptTerms}
               />

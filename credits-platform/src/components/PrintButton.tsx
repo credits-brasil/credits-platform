@@ -65,7 +65,6 @@ export function PrintButton({
   };
 
   const handlePrint = () => {
-    // Some sections return null without data, so only offer the rendered ones.
     const renderedSections =
       sections?.filter(({ id }) => document.getElementById(id) !== null) ?? [];
 
