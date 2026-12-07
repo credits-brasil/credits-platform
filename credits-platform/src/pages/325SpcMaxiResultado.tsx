@@ -2,12 +2,14 @@ import { ScoreIndicator, AnimatedScoreIndicator } from "@/components/ScoreIndica
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { PrintCover } from "@/components/PrintCover";
+import { ConsultationErrorCard } from "@/components/ConsultationErrorCard";
 import { Eye, Search } from "lucide-react";
 import {
   PercentageProgressIndicatorComponent,
 } from "@/components";
 import { ConsultasRealizadasSection } from "@/containers/SpcMaxiResultado/components/ConsultasRealizadasSection";
 import { GovernancaSection, hasGovernancaData } from "@/containers/SpcMaxiResultado/components/GovernancaSection";
+import { toArray } from "@/containers/SpcMaxiResultado/components/GrupoEconomicoBlock";
 import { HeaderSection } from "@/containers/SpcMaxiResultado/components/HeaderSection";
 import { HistoricoOperacoesScrSection, hasHistoricoScrData } from "@/containers/SpcMaxiResultado/components/HistoricoOperacoesScrSection";
 import { InformacoesCadastraisSection } from "@/containers/SpcMaxiResultado/components/InformacoesCadastraisSection";
@@ -1364,11 +1366,21 @@ function SpcMaxiResultadoContent({
         "valor-limite-credito"
       ];
 
+  const gastoEstimadoPjDetalhes =
+    spcData?.["insumo-gasto-estimado-pj-atualizado"]?.[
+      "detalhe-insumo-gasto-estimado-pj-atualizado"
+    ];
+  const gastoEstimadoPjAtualizadoValor = toArray<any>(
+    gastoEstimadoPjDetalhes,
+  ).find((detalhe) => detalhe?.valor != null)?.valor;
+
   const gastoEstimadoPjValue = isPessoaFisica
     ? null
-    : (spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
+    : (gastoEstimadoPjAtualizadoValor ??
+      spcData?.["gasto-estimado-pj"]?.["detalhe-gasto-estimado-pj"]?.[
         "valor"
-      ] ?? spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
+      ] ??
+      spcData?.["gasto-estimado-pj"]?.resumo?.["valor-total"]);
 
   const quantidadeFuncionariosValue = isPessoaFisica
     ? null
@@ -1907,27 +1919,14 @@ function SpcMaxiResultadoContent({
 
   if (isError) {
     return (
-      <div className="flex min-h-[500px] items-center justify-center">
-        <div className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 p-5">
-          <p className="font-semibold text-red-700">
-            Erro ao realizar consulta
-          </p>
-
-          <p className="mt-2 text-sm text-red-600">
-            {error instanceof Error
-              ? error.message
-              : "Não há dados disponíveis."}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => navigate(searchPath)}
-            className="mt-4 rounded-lg bg-[#243871] px-4 py-2 text-sm font-semibold text-white"
-          >
-            Voltar para consulta
-          </button>
-        </div>
-      </div>
+      <ConsultationErrorCard
+        message={
+          error instanceof Error
+            ? error.message
+            : "Não há dados disponíveis."
+        }
+        onBack={() => navigate(searchPath)}
+      />
     );
   }
 

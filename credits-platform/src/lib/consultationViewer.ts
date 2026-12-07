@@ -5,7 +5,8 @@
  *
  * 1. viewer → manager  `credits:viewer-ready`          the viewer is listening
  * 2. manager → viewer  `credits:consultation-snapshot` the order to render (payload below)
- * 3. viewer → manager  `credits:viewer-rendered`       the report is on screen
+ * 3. viewer → manager  `credits:viewer-rendered`       the report (or, for a failed order,
+ *                                                      the error screen) is on screen
  *    viewer → manager  `credits:viewer-error`          the payload could not be rendered
  */
 export const CONSULTATION_VIEWER_PATH = "/visualizar-consulta";
@@ -29,6 +30,10 @@ export interface ConsultationViewerPayload {
   result: unknown;
   /** The order's `json` field, checked when `result` holds no report data. */
   json?: unknown;
+  /** The order's status. A failed order shows the error screen the operator saw. Missing means SUCCESS. */
+  status: "SUCCESS" | "FAILED";
+  /** The order's `error`: the message the operator saw when the consultation failed. */
+  error?: string | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -39,8 +44,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseViewerPayload(value: unknown): ConsultationViewerPayload | null {
   if (!isRecord(value)) return null;
 
-  const { productName, document, typeDocument, insumos, consultedAt, result, json } = value;
+  const { productName, document, typeDocument, insumos, consultedAt, result, json, status = "SUCCESS", error } = value;
   if (
+    (status !== "SUCCESS" && status !== "FAILED") ||
     typeof productName !== "string" ||
     typeof document !== "string" ||
     (typeDocument !== "CPF" && typeDocument !== "CNPJ") ||
@@ -59,6 +65,8 @@ export function parseViewerPayload(value: unknown): ConsultationViewerPayload | 
     consultedAt,
     result,
     json,
+    status,
+    error: typeof error === "string" ? error : null,
   };
 }
 
@@ -87,6 +95,25 @@ export function getSpcData(payload: Pick<ConsultationViewerPayload, "result" | "
     if (isSpcData(value)) return value;
   }
   return null;
+}
+
+/**
+ * The message the operator saw when the consultation failed: the order's `error`, else the
+ * `message` of a stored error response (a guess at the stored shape), else the same fallback
+ * the result page uses when the API sends no message.
+ */
+export function getFailureMessage(
+  payload: Pick<ConsultationViewerPayload, "error" | "result" | "json">,
+  productName: string,
+): string {
+  if (payload.error?.trim()) return payload.error;
+  for (const candidate of [payload.result, payload.json]) {
+    const value = parseJsonString(candidate);
+    if (isRecord(value) && typeof value.message === "string" && value.message.trim()) {
+      return value.message;
+    }
+  }
+  return `Erro ao realizar a consulta ${productName}.`;
 }
 
 /** Top-level keys of what was received, to tell the user what the stored data looks like. */
