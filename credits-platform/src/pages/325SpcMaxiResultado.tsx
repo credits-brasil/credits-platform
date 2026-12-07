@@ -37,6 +37,7 @@ import {
 import { NegativosConsolidadosSection } from "@/containers/SpcMaxiResultado/components/NegativosConsolidadosSection";
 import { type AlertaItem, AlertasSection } from "@/containers/SpcMaxiResultado/components/AlertasSection";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDisabledInsumos } from "@/hooks/useDisabledInsumos";
 import { formatCNPJ } from "@/utils/formatCNPJ";
 import { formatCPF } from "@/utils/formatCPF";
 import { formatCurrency } from "@/utils/formatCurrency";
@@ -385,6 +386,15 @@ function SpcMaxiResultadoContent({
     !excludedInsumos.includes(id) && !defaultInsumos.includes(id);
   const getRequestedInsumos = (insumos: string[]) =>
     Array.from(new Set(insumos.filter(canConsultInsumo)));
+  // Insumos desabilitados no manager para este produto: não são oferecidos como extra.
+  // Os que já vieram na consulta continuam na tela.
+  const disabledInsumos = useDisabledInsumos(
+    productKey.split("-")[0],
+    requestData?.typeDocument,
+    { enabled: !readOnly },
+  );
+  const canBuyInsumo = (id: string) =>
+    canConsultInsumo(id) && !disabledInsumos.has(id);
 
   const [extraConsultationExpired, setExtraConsultationExpired] = useState(() =>
     !readOnly && isExtraConsultationExpired(requestData?.consultedAt),
@@ -677,7 +687,7 @@ function SpcMaxiResultadoContent({
       return;
     }
 
-    if (hasExtraInsumoInProgress || !canConsultInsumo(item.insumoId)) {
+    if (hasExtraInsumoInProgress || !canBuyInsumo(item.insumoId)) {
       return;
     }
     setPendingExtraInsumo(item);
@@ -1510,7 +1520,7 @@ function SpcMaxiResultadoContent({
         "Alerta de Identidade à Fraude": "5262",
       }[item.label];
 
-    if (!insumoId || !canConsultInsumo(insumoId)) return;
+    if (!insumoId || !canBuyInsumo(insumoId)) return;
 
     const nextInsumos = getRequestedInsumos([...requestData.insumos, insumoId]);
 
@@ -1588,7 +1598,11 @@ function SpcMaxiResultadoContent({
   )
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !excludedInsumos.includes(item.id)),
+      items: group.items.filter(
+        (item) =>
+          !excludedInsumos.includes(item.id) &&
+          (!disabledInsumos.has(item.id) || isInsumoRequested(item.id)),
+      ),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -1611,7 +1625,7 @@ function SpcMaxiResultadoContent({
       .filter(
         (item, index, items) =>
           insumoIds.includes(item.id) &&
-          canConsultInsumo(item.id) &&
+          canBuyInsumo(item.id) &&
           !consultedInsumoIds.has(item.id) &&
           items.findIndex(({ id }) => id === item.id) === index,
       );
@@ -2052,7 +2066,7 @@ function SpcMaxiResultadoContent({
                       }
                     }}
                     disabled={!hasPositiveScore && (
-                      !canConsultInsumo(selectedPrimaryScoreId) || hasExtraInsumoInProgress
+                      !canBuyInsumo(selectedPrimaryScoreId) || hasExtraInsumoInProgress
                     )}
                     aria-disabled={(!hasPositiveScore && extraConsultationExpired) || undefined}
                     className={`inline-flex items-center gap-2 rounded-md bg-[#243871] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1b2b58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#243871] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 ${
@@ -2124,7 +2138,7 @@ function SpcMaxiResultadoContent({
                           <ExtraInsumoButton
                             label={item.label}
                             consultingLabel={consultingExtraInsumo?.label}
-                            disabled={hasExtraInsumoInProgress || !canConsultInsumo(item.insumoId)}
+                            disabled={hasExtraInsumoInProgress || !canBuyInsumo(item.insumoId)}
                             blocked={extraConsultationExpired}
                             onConsultar={() => openExtraInsumoConfirmation({ label: item.label, insumoId: item.insumoId })}
                           />
@@ -2393,7 +2407,7 @@ function SpcMaxiResultadoContent({
                   <ExtraInsumoButton
                     label="Operações no SCR"
                     consultingLabel={consultingExtraInsumo?.label}
-                    disabled={hasExtraInsumoInProgress || !canConsultInsumo("5256")}
+                    disabled={hasExtraInsumoInProgress || !canBuyInsumo("5256")}
                     blocked={extraConsultationExpired}
                     onConsultar={() => openExtraInsumoConfirmation({ label: "Operações no SCR", insumoId: "5256" })}
                   />

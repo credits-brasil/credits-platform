@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+
+import { type MenuProduct, useAllowedProducts } from "@/hooks/useAllowedProducts";
+import { trialDescription } from "@/hooks/useProductTrial";
 import {
   Home,
   BookOpen,
@@ -26,6 +29,7 @@ const ACTIVE_ORANGE = "#ED884A";
 interface SubItem {
   label: string;
   path: string;
+  trial?: MenuProduct["trial"];
 }
 
 interface MenuItem {
@@ -43,38 +47,23 @@ interface MenuGroup {
   items: MenuItem[];
 }
 
-const menuGroups: MenuGroup[] = [
-  {
-    id: "catalogo-grupo",
-    items: [
-      {
-        id: "credito-risco",
-        label: "Crédito e Risco",
-        icon: BookOpen,
-        subItems: [
-          { label: "325 - SPC MAXI", path: "/credito-risco/325-spc-maxi" },
-          {
-            label: "629 - SPC POSITIVO INTERMEDIÁRIO PJ",
-            path: "/credito-risco/629-spc-positivo-intermediario-pj",
-          },
-          { label: "695 - SPC MAIS", path: "/credito-risco/695-spc-mais" },
-          {
-            label: "668 - SPC AVANÇADA PJ",
-            path: "/credito-risco/668-spc-avancada-pj",
-          },
-          {
-            label: "323 - NOVO SPC MIX MAIS",
-            path: "/credito-risco/323-novo-spc-mix-mais",
-          },
-          {
-            label: "337 - SPC RELATÓRIO PJ",
-            path: "/credito-risco/337-spc-relatorio-pj",
-          },
-        ],
-      },
-    ],
-  },
-];
+function buildMenuGroups(products: MenuProduct[]): MenuGroup[] {
+  if (products.length === 0) return [];
+
+  return [
+    {
+      id: "catalogo-grupo",
+      items: [
+        {
+          id: "credito-risco",
+          label: "Crédito e Risco",
+          icon: BookOpen,
+          subItems: products.map(({ label, path, trial }) => ({ label, path, trial })),
+        },
+      ],
+    },
+  ];
+}
 
 interface SidebarProps {
   collapsed: boolean;
@@ -93,6 +82,8 @@ export default function Sidebar({
   );
 
   const [isAdminCompanyOperator, setIsAdminCompanyOperator] = useState(false);
+  const allowedProducts = useAllowedProducts();
+  const menuGroups = buildMenuGroups(allowedProducts);
 
   useEffect(() => {
     const readAdminAccess = () => {
@@ -348,6 +339,17 @@ export default function Sidebar({
                   <span className="whitespace-nowrap overflow-hidden text-ellipsis">
                     {sub.label}
                   </span>
+                  {sub.trial && (
+                    <span
+                      // No item ativo o fundo já é laranja: o selo fica branco para não sumir.
+                      className={`ml-auto flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
+                        subActive ? "bg-white text-[#C2622A]" : "bg-amber-400/20 text-amber-300"
+                      }`}
+                      title={trialDescription(sub.trial)}
+                    >
+                      Degustação
+                    </span>
+                  )}
                 </Link>
               );
             })}
