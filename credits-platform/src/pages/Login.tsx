@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { ArrowLeft, Mail, Lock, Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
@@ -10,6 +10,7 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+import { LoginOtpChallenge, LoginResult, VerifyLoginOtpResult, parseLoginOtpChallenge } from "@/lib/loginOtp";
 
 const creditsLogo = "/login-assets/credits-mark.png";
 const cMonogram = "/login-assets/c-shape-blue.png";
@@ -19,11 +20,69 @@ const cGlow = "/login-assets/c-shape-glow.png";
 const chatGPTImage = "/attached-assets/credits-brand-primary.png";
 const API_URL = import.meta.env.VITE_API_URL;
 
+const HOME_ROUTE = "/credito-risco/325-spc-maxi";
+
 interface LoginPageProps {
-  onLogin: (username: string, password: string) => Promise<string | null> | string | null;
+  onLogin: (username: string, password: string) => Promise<LoginResult>;
+  onVerifyLoginOtp: (challengeToken: string, code: string) => Promise<VerifyLoginOtpResult>;
 }
 
-export default function LoginPage({ onLogin }: LoginPageProps) {
+const OTP_SLOT_CLASS =
+  "!h-14 !w-12 rounded-xl !border border-slate-200 bg-slate-50 text-xl font-bold text-[#0A1F5C] shadow-sm transition-all first:rounded-xl last:rounded-xl data-[active=true]:border-[#F5821F] data-[active=true]:bg-white data-[active=true]:ring-4 data-[active=true]:ring-[#F5821F]/15";
+
+/** Campo de código de 6 dígitos (usado no login e na recuperação de senha). */
+function OtpCodeInput({
+  id,
+  value,
+  onChange,
+  onComplete,
+  invalid,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onComplete: (value: string) => void;
+  invalid: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <InputOTP
+      id={id}
+      maxLength={6}
+      pattern={REGEXP_ONLY_DIGITS}
+      value={value}
+      onChange={onChange}
+      onComplete={onComplete}
+      disabled={disabled}
+      autoFocus
+      aria-label="Código de verificação de seis dígitos"
+      containerClassName="justify-center gap-3"
+    >
+      <InputOTPGroup className="gap-2">
+        {[0, 1, 2].map((index) => (
+          <InputOTPSlot key={index} index={index} aria-invalid={invalid} className={OTP_SLOT_CLASS} />
+        ))}
+      </InputOTPGroup>
+
+      <InputOTPSeparator className="text-slate-300" />
+
+      <InputOTPGroup className="gap-2">
+        {[3, 4, 5].map((index) => (
+          <InputOTPSlot key={index} index={index} aria-invalid={invalid} className={OTP_SLOT_CLASS} />
+        ))}
+      </InputOTPGroup>
+    </InputOTP>
+  );
+}
+
+function formatCountdown(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export default function LoginPage({ onLogin, onVerifyLoginOtp }: LoginPageProps) {
   const [, setLocation] = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +90,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   const [keepConnected, setKeepConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [recoveryStep, setRecoveryStep] = useState<"login" | "email" | "otp" | "password" | "firstAccess">("login");
+  const [recoveryStep, setRecoveryStep] = useState<"login" | "loginOtp" | "email" | "otp" | "password" | "firstAccess">("login");
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -42,6 +101,139 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   const [firstAccessConfirmation, setFirstAccessConfirmation] = useState("");
   const [showFirstAccessPassword, setShowFirstAccessPassword] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  // 2ª etapa do login (código OTP enviado por e-mail).
+  const [loginChallenge, setLoginChallenge] = useState<LoginOtpChallenge | null>(null);
+  const [loginOtp, setLoginOtp] = useState("");
+  const [isVerifyingLoginOtp, setIsVerifyingLoginOtp] = useState(false);
+  const [isResendingLoginOtp, setIsResendingLoginOtp] = useState(false);
+  const [loginOtpExpiresAt, setLoginOtpExpiresAt] = useState(0);
+  const [loginOtpResendAvailableAt, setLoginOtpResendAvailableAt] = useState(0);
+  const [loginOtpInfo, setLoginOtpInfo] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (recoveryStep !== "loginOtp") return;
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [recoveryStep]);
+
+  const loginOtpSecondsLeft = Math.max(0, Math.ceil((loginOtpExpiresAt - now) / 1000));
+  const loginOtpResendSecondsLeft = Math.max(0, Math.ceil((loginOtpResendAvailableAt - now) / 1000));
+
+  const startLoginOtpStep = (challenge: LoginOtpChallenge) => {
+    const startedAt = Date.now();
+    setLoginChallenge(challenge);
+    setLoginOtp("");
+    setLoginOtpInfo(null);
+    setLoginOtpExpiresAt(startedAt + challenge.expiresInSeconds * 1000);
+    setLoginOtpResendAvailableAt(startedAt + challenge.resendCooldownSeconds * 1000);
+    setNow(startedAt);
+    setError(null);
+    setRecoveryStep("loginOtp");
+  };
+
+  /** Trata o retorno da 1ª etapa do login (e-mail + senha). */
+  const handleLoginResult = (result: LoginResult) => {
+    if (result.status === "otp") {
+      startLoginOtpStep(result.challenge);
+      return;
+    }
+
+    if (result.status === "success") {
+      setError(null);
+      setLocation(HOME_ROUTE);
+      return;
+    }
+
+    setError(result.message);
+  };
+
+  const handleLoginOtpValidation = async (code: string) => {
+    if (!loginChallenge || isVerifyingLoginOtp || code.length !== 6) {
+      return;
+    }
+
+    setIsVerifyingLoginOtp(true);
+    setError(null);
+    setLoginOtpInfo(null);
+
+    try {
+      const result = await onVerifyLoginOtp(loginChallenge.challengeToken, code);
+
+      if (result.status === "success") {
+        setLoginChallenge(null);
+        setLocation(HOME_ROUTE);
+        return;
+      }
+
+      setLoginOtp("");
+
+      if (result.restart) {
+        // A tentativa de login acabou (expirou ou excedeu tentativas): volta para a senha.
+        setLoginChallenge(null);
+        setPassword("");
+        setRecoveryStep("login");
+      }
+
+      setError(result.message);
+    } finally {
+      setIsVerifyingLoginOtp(false);
+    }
+  };
+
+  const handleLoginOtpSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await handleLoginOtpValidation(loginOtp);
+  };
+
+  const handleResendLoginOtp = async () => {
+    if (!loginChallenge || isResendingLoginOtp || loginOtpResendSecondsLeft > 0) {
+      return;
+    }
+
+    setIsResendingLoginOtp(true);
+    setError(null);
+    setLoginOtpInfo(null);
+
+    try {
+      const response = await fetch(`${API_URL}/api/auth/user/login/resend-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeToken: loginChallenge.challengeToken }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 410) {
+          setLoginChallenge(null);
+          setPassword("");
+          setRecoveryStep("login");
+        }
+
+        setError(data?.message ?? "Não foi possível reenviar o código. Tente novamente.");
+        return;
+      }
+
+      const sentAt = Date.now();
+      const expiresInSeconds =
+        typeof data.expiresInSeconds === "number" ? data.expiresInSeconds : loginChallenge.expiresInSeconds;
+      const cooldownSeconds =
+        typeof data.resendCooldownSeconds === "number" ? data.resendCooldownSeconds : loginChallenge.resendCooldownSeconds;
+
+      // Cada reenvio gera um código novo com um challengeToken novo.
+      setLoginChallenge(parseLoginOtpChallenge(data) ?? loginChallenge);
+      setLoginOtp("");
+      setLoginOtpExpiresAt(sentAt + expiresInSeconds * 1000);
+      setLoginOtpResendAvailableAt(sentAt + cooldownSeconds * 1000);
+      setNow(sentAt);
+      setLoginOtpInfo("Enviamos um novo código para o seu e-mail.");
+    } catch {
+      setError("Não foi possível reenviar o código. Tente novamente.");
+    } finally {
+      setIsResendingLoginOtp(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,25 +243,19 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     setError(null);
 
     try {
-      const errorMessage = await onLogin(username, password);
+      const result = await onLogin(username, password);
 
-      if (errorMessage) {
-        if (errorMessage.toLowerCase().includes("primeiro acesso")) {
-          setRecoveryEmail(username.trim());
-          setFirstAccessCurrentPassword(password);
-          setFirstAccessNewPassword("");
-          setFirstAccessConfirmation("");
-          setRecoveryStep("firstAccess");
-          setError(null);
-          return;
-        }
-
-        setError(errorMessage);
+      if (result.status === "error" && result.message.toLowerCase().includes("primeiro acesso")) {
+        setRecoveryEmail(username.trim());
+        setFirstAccessCurrentPassword(password);
+        setFirstAccessNewPassword("");
+        setFirstAccessConfirmation("");
+        setRecoveryStep("firstAccess");
+        setError(null);
         return;
       }
 
-      setError(null);
-      setLocation("/credito-risco/325-spc-maxi");
+      handleLoginResult(result);
     } catch {
       setError("Não foi possível entrar. Tente novamente.");
     } finally {
@@ -121,9 +307,9 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         return;
       }
 
-      const loginSucceeded = await onLogin(email, firstAccessNewPassword);
-      if (loginSucceeded) {
-        setError(loginSucceeded);
+      const result = await onLogin(email, firstAccessNewPassword);
+      if (result.status === "error") {
+        setError(result.message);
         return;
       }
 
@@ -132,8 +318,14 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
       setFirstAccessCurrentPassword("");
       setFirstAccessNewPassword("");
       setFirstAccessConfirmation("");
+
+      if (result.status === "otp") {
+        startLoginOtpStep(result.challenge);
+        return;
+      }
+
       setRecoveryStep("login");
-      setLocation("/credito-risco/325-spc-maxi");
+      setLocation(HOME_ROUTE);
     } catch {
       setError("Não foi possível alterar sua senha. Tente novamente.");
     }
@@ -274,6 +466,9 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     setError(null);
     setRecoveryStep("login");
     setResetToken("");
+    setLoginChallenge(null);
+    setLoginOtp("");
+    setLoginOtpInfo(null);
   };
 
   return (
@@ -408,6 +603,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               <h2 className="text-3xl lg:text-4xl font-bold mb-2 tracking-tight text-[#0A1F5C]">
                 {recoveryStep === "login"
                   ? "Bem-vindo de volta"
+                  : recoveryStep === "loginOtp"
+                    ? "Confirme seu acesso"
                   : recoveryStep === "email"
                     ? "Recupere sua senha"
                     : recoveryStep === "otp"
@@ -420,6 +617,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               <p className="text-slate-500">
                 {recoveryStep === "login"
                   ? "Entre com seus dados para acessar sua conta."
+                  : recoveryStep === "loginOtp"
+                    ? `Digite o código de 6 dígitos enviado para ${loginChallenge?.email || "o seu e-mail"}.`
                   : recoveryStep === "email"
                     ? "Informe seu e-mail para receber um código de acesso."
                     : recoveryStep === "otp"
@@ -650,6 +849,67 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   )}
                 </button>
               </form>
+              ) : recoveryStep === "loginOtp" ? (
+                <form className="space-y-5" onSubmit={handleLoginOtpSubmit}>
+                  <div className="space-y-1.5">
+                    <label htmlFor="login-otp" className="text-sm font-semibold text-[#0A1F5C] block">
+                      Código de acesso
+                    </label>
+                    <OtpCodeInput
+                      id="login-otp"
+                      value={loginOtp}
+                      onChange={setLoginOtp}
+                      onComplete={handleLoginOtpValidation}
+                      invalid={Boolean(error)}
+                      disabled={isVerifyingLoginOtp}
+                    />
+                  </div>
+
+                  <p className="text-center text-sm text-slate-500">
+                    {loginOtpSecondsLeft > 0 ? (
+                      <>
+                        O código expira em{" "}
+                        <span className="font-semibold text-[#0A1F5C]">{formatCountdown(loginOtpSecondsLeft)}</span>
+                      </>
+                    ) : (
+                      <span className="font-semibold text-red-500">O código expirou. Solicite um novo código.</span>
+                    )}
+                  </p>
+
+                  {error && <p className="text-sm text-red-500">{error}</p>}
+                  {!error && loginOtpInfo && <p className="text-sm text-emerald-600">{loginOtpInfo}</p>}
+
+                  <button
+                    type="submit"
+                    disabled={isVerifyingLoginOtp || loginOtp.length !== 6}
+                    className="w-full rounded-lg bg-[#F5821F] px-4 py-3 font-bold text-white shadow-lg shadow-[#F5821F]/20 transition-all hover:-translate-y-0.5 hover:bg-[#F5821F]/90 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
+                  >
+                    {isVerifyingLoginOtp ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Validando...
+                      </span>
+                    ) : (
+                      "Entrar"
+                    )}
+                  </button>
+
+                  <p className="text-center text-sm text-slate-500">
+                    Não recebeu o código?{" "}
+                    <button
+                      type="button"
+                      onClick={handleResendLoginOtp}
+                      disabled={isResendingLoginOtp || loginOtpResendSecondsLeft > 0}
+                      className="font-semibold text-[#F5821F] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                    >
+                      {isResendingLoginOtp
+                        ? "Reenviando..."
+                        : loginOtpResendSecondsLeft > 0
+                          ? `Reenviar em ${loginOtpResendSecondsLeft}s`
+                          : "Reenviar código"}
+                    </button>
+                  </p>
+                </form>
               ) : recoveryStep === "email" ? (
                 <form className="space-y-5" onSubmit={handleRecoveryRequest}>
                   <div className="space-y-1.5">
@@ -683,41 +943,13 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                     <label htmlFor="recovery-otp" className="text-sm font-semibold text-[#0A1F5C] block">
                       Código de verificação
                     </label>
-                    <InputOTP
+                    <OtpCodeInput
                       id="recovery-otp"
-                      maxLength={6}
-                      pattern={REGEXP_ONLY_DIGITS}
                       value={otp}
                       onChange={setOtp}
                       onComplete={handleOtpValidation}
-                      autoFocus
-                      aria-label="Código de verificação de seis dígitos"
-                      containerClassName="justify-center gap-3"
-                    >
-                      <InputOTPGroup className="gap-2">
-                        {[0, 1, 2].map((index) => (
-                          <InputOTPSlot
-                            key={index}
-                            index={index}
-                            aria-invalid={Boolean(error)}
-                            className="!h-14 !w-12 rounded-xl !border border-slate-200 bg-slate-50 text-xl font-bold text-[#0A1F5C] shadow-sm transition-all first:rounded-xl last:rounded-xl data-[active=true]:border-[#F5821F] data-[active=true]:bg-white data-[active=true]:ring-4 data-[active=true]:ring-[#F5821F]/15"
-                          />
-                        ))}
-                      </InputOTPGroup>
-
-                      <InputOTPSeparator className="text-slate-300" />
-
-                      <InputOTPGroup className="gap-2">
-                        {[3, 4, 5].map((index) => (
-                          <InputOTPSlot
-                            key={index}
-                            index={index}
-                            aria-invalid={Boolean(error)}
-                            className="!h-14 !w-12 rounded-xl !border border-slate-200 bg-slate-50 text-xl font-bold text-[#0A1F5C] shadow-sm transition-all first:rounded-xl last:rounded-xl data-[active=true]:border-[#F5821F] data-[active=true]:bg-white data-[active=true]:ring-4 data-[active=true]:ring-[#F5821F]/15"
-                          />
-                        ))}
-                      </InputOTPGroup>
-                    </InputOTP>
+                      invalid={Boolean(error)}
+                    />
                   </div>
 
                   {error && <p className="text-sm text-red-500">{error}</p>}
