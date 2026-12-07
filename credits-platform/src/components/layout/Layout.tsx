@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
+import { PRODUCTS, findProductByPath } from "@/constants/products";
+import { useAllowedProducts } from "@/hooks/useAllowedProducts";
 import { StickyIdentificationProvider } from "@/hooks/useStickyIdentification";
 
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 
 const HEADER_HEIGHT = 68;
-const SEARCH_PATHS = [
-  "325-spc-maxi",
-  "629-spc-positivo-intermediario-pj",
-  "695-spc-mais",
-  "668-spc-avancada-pj",
-  "323-novo-spc-mix-mais",
-  "337-spc-relatorio-pj",
-].map((product) => `/credito-risco/${product}`);
+const SEARCH_PATHS: string[] = PRODUCTS.map((product) => product.path);
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -23,7 +18,20 @@ interface LayoutProps {
 
 function LayoutContent({ children, onLogout }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const allowedProducts = useAllowedProducts();
+  const currentProduct = findProductByPath(location);
+  // Produto não liberado para a empresa selecionada: não renderiza a página
+  // (a de resultado faria a consulta) e leva para o primeiro produto liberado.
+  const isProductBlocked =
+    !!currentProduct && !allowedProducts.some((product) => product.code === currentProduct.code);
+
+  useEffect(() => {
+    if (isProductBlocked) {
+      setLocation(allowedProducts[0]?.path ?? "/home", { replace: true });
+    }
+  }, [isProductBlocked, allowedProducts, setLocation]);
+
   const isSearchPage = SEARCH_PATHS.includes(location);
   const isResultPage = SEARCH_PATHS.some(
     (path) => location === `${path}/resultado`,
@@ -102,7 +110,7 @@ function LayoutContent({ children, onLogout }: LayoutProps) {
               : "mx-auto w-full px-7.5"
           }
         >
-          {children}
+          {isProductBlocked ? null : children}
         </div>
       </main>
     </div>
