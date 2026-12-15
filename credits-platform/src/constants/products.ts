@@ -26,6 +26,11 @@ export const PRODUCTS = [
     label: "337 - SPC RELATÓRIO PJ",
     path: "/credito-risco/337-spc-relatorio-pj",
   },
+  {
+    code: "678",
+    label: "678 - SPC + POSITIVO INTERMEDIÁRIA PJ",
+    path: "/credito-risco/678-spc-positivo-intermediaria-pj",
+  },
 ] as const;
 
 export type Product = (typeof PRODUCTS)[number];

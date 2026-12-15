@@ -76,30 +76,28 @@ function LayoutContent({ children, onLogout }: LayoutProps) {
       <Header sidebarCollapsed={collapsed} onLogout={onLogout} />
       <main
         data-print-content
-        className={`${
-          isSearchPage
+        className={`${isSearchPage
             ? "overflow-hidden px-25 py-6 lg:px-10"
             : "px-25 py-6 lg:px-10"
-        } ${
-          collapsed
+          } ${collapsed
             ? "[--layout-sidebar-width:64px]"
             : "[--layout-sidebar-width:350px]"
-        }`}
+          }`}
         style={
           isSearchPage
             ? {
-                marginLeft: collapsed ? "64px" : "350px",
-                marginTop: `${HEADER_HEIGHT}px`,
-                transition: "margin-left 0.3s ease",
-                height: `calc(100vh - ${HEADER_HEIGHT}px)`,
-                minHeight: `calc(100vh - ${HEADER_HEIGHT}px)`,
-                overflow: "hidden",
-              }
+              marginLeft: collapsed ? "64px" : "350px",
+              marginTop: `${HEADER_HEIGHT}px`,
+              transition: "margin-left 0.3s ease",
+              height: `calc(100vh - ${HEADER_HEIGHT}px)`,
+              minHeight: `calc(100vh - ${HEADER_HEIGHT}px)`,
+              overflow: "hidden",
+            }
             : {
-                marginLeft: collapsed ? "64px" : "350px",
-                marginTop: `${HEADER_HEIGHT}px`,
-                transition: "margin-left 0.3s ease",
-              }
+              marginLeft: collapsed ? "64px" : "350px",
+              marginTop: `${HEADER_HEIGHT}px`,
+              transition: "margin-left 0.3s ease",
+            }
         }
       >
         <div

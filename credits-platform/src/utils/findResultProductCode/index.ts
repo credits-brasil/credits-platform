@@ -1,11 +1,15 @@
-export type ResultProductCode = "323" | "325" | "337" | "629" | "668" | "695";
+export type ResultProductCode = "323" | "325" | "337" | "629" | "668" | "678" | "695";
 
-const PRODUCT_CODES: ResultProductCode[] = ["323", "325", "337", "629", "668", "695"];
+const PRODUCT_CODES: ResultProductCode[] = ["323", "325", "337", "629", "668", "678", "695"];
 
-/** Checked in order: "SPC MIX MAIS" must win over "SPC MAIS". */
+/**
+ * Checked in order: "SPC MIX MAIS" must win over "SPC MAIS".
+ * 678 (INTERMEDIARIA) and 629 (INTERMEDIARIO) differ only in the last letter.
+ */
 const PRODUCT_NAME_PATTERNS: Array<[string, ResultProductCode]> = [
   ["SPC MIX MAIS", "323"],
   ["SPC RELATORIO", "337"],
+  ["SPC POSITIVO INTERMEDIARIA", "678"],
   ["SPC POSITIVO INTERMEDIARIO", "629"],
   ["SPC AVANCADA", "668"],
   ["SPC MAXI", "325"],
