@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
+import { PRODUCTS, findProductByPath } from "@/constants/products";
+import { useAllowedProducts } from "@/hooks/useAllowedProducts";
 import { StickyIdentificationProvider } from "@/hooks/useStickyIdentification";
 
 import Sidebar from "./Sidebar";
@@ -24,7 +26,20 @@ interface LayoutProps {
 
 function LayoutContent({ children, onLogout }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const allowedProducts = useAllowedProducts();
+  const currentProduct = findProductByPath(location);
+  // Produto não liberado para a empresa selecionada: não renderiza a página
+  // (a de resultado faria a consulta) e leva para o primeiro produto liberado.
+  const isProductBlocked =
+    !!currentProduct && !allowedProducts.some((product) => product.code === currentProduct.code);
+
+  useEffect(() => {
+    if (isProductBlocked) {
+      setLocation(allowedProducts[0]?.path ?? "/home", { replace: true });
+    }
+  }, [isProductBlocked, allowedProducts, setLocation]);
+
   const isSearchPage = SEARCH_PATHS.includes(location);
   const isResultPage = SEARCH_PATHS.some(
     (path) => location === `${path}/resultado`,
@@ -69,30 +84,28 @@ function LayoutContent({ children, onLogout }: LayoutProps) {
       <Header sidebarCollapsed={collapsed} onLogout={onLogout} />
       <main
         data-print-content
-        className={`${
-          isSearchPage
+        className={`${isSearchPage
             ? "overflow-hidden px-25 py-6 lg:px-10"
             : "px-25 py-6 lg:px-10"
-        } ${
-          collapsed
+          } ${collapsed
             ? "[--layout-sidebar-width:64px]"
             : "[--layout-sidebar-width:350px]"
-        }`}
+          }`}
         style={
           isSearchPage
             ? {
-                marginLeft: collapsed ? "64px" : "350px",
-                marginTop: `${HEADER_HEIGHT}px`,
-                transition: "margin-left 0.3s ease",
-                height: `calc(100vh - ${HEADER_HEIGHT}px)`,
-                minHeight: `calc(100vh - ${HEADER_HEIGHT}px)`,
-                overflow: "hidden",
-              }
+              marginLeft: collapsed ? "64px" : "350px",
+              marginTop: `${HEADER_HEIGHT}px`,
+              transition: "margin-left 0.3s ease",
+              height: `calc(100vh - ${HEADER_HEIGHT}px)`,
+              minHeight: `calc(100vh - ${HEADER_HEIGHT}px)`,
+              overflow: "hidden",
+            }
             : {
-                marginLeft: collapsed ? "64px" : "350px",
-                marginTop: `${HEADER_HEIGHT}px`,
-                transition: "margin-left 0.3s ease",
-              }
+              marginLeft: collapsed ? "64px" : "350px",
+              marginTop: `${HEADER_HEIGHT}px`,
+              transition: "margin-left 0.3s ease",
+            }
         }
       >
         <div
@@ -103,7 +116,7 @@ function LayoutContent({ children, onLogout }: LayoutProps) {
               : "mx-auto w-full px-7.5"
           }
         >
-          {children}
+          {isProductBlocked ? null : children}
         </div>
       </main>
     </div>

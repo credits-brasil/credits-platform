@@ -1,3 +1,4 @@
+import { ProductTrialBadge } from "@/components/ProductTrialBadge";
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Search, AlertCircle } from "lucide-react";
@@ -10,6 +11,7 @@ import {
   SPC_RELATORIO_PJ_EXCLUDED_INSUMOS,
 } from "@/constants/spc-relatorio-pj";
 import { formatCnpj, validateCNPJ } from "@/utils";
+import { removeDisabledInsumos, useDisabledInsumos } from "@/hooks/useDisabledInsumos";
 
 const DEFAULT_SELECTED = new Set<string>([]);
 const NON_SELECTABLE_INSUMOS = [
@@ -27,7 +29,7 @@ export default function SpcRelatorioPage() {
     new Set(DEFAULT_SELECTED),
   );
 
-  const insumoGroups = useMemo(
+  const baseInsumoGroups = useMemo(
     () =>
       CNPJ_INSUMO_GROUPS.map((group) => ({
         ...group,
@@ -36,6 +38,13 @@ export default function SpcRelatorioPage() {
         ),
       })).filter((group) => group.items.length > 0),
     [],
+  );
+
+  // Insumos desabilitados para o produto no manager não são oferecidos.
+  const disabledInsumos = useDisabledInsumos("337", "CNPJ");
+  const insumoGroups = useMemo(
+    () => removeDisabledInsumos(baseInsumoGroups, disabledInsumos),
+    [baseInsumoGroups, disabledInsumos],
   );
 
   const allSelectableIds = useMemo(
@@ -95,7 +104,7 @@ export default function SpcRelatorioPage() {
       queryClient.setQueryData(["337-spc-relatorio-pj-request"], {
         document: rawClean,
         typeDocument: "CNPJ",
-        insumos: Array.from(selected).filter(
+        insumos: Array.from(selected).filter((id) => !disabledInsumos.has(id)).filter(
           (id) => !NON_SELECTABLE_INSUMOS.includes(id),
         ),
         consultedAt: new Date().toISOString(),
@@ -112,9 +121,12 @@ export default function SpcRelatorioPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-r from-[#192949] via-[#243871] to-[#3357a5] p-4 shadow-[0_12px_30px_rgba(36,56,113,0.18)] sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="mb-2 inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100">
-              Risco e crédito
-            </p>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <p className="inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100">
+                Risco e crédito
+              </p>
+              <ProductTrialBadge productCode="337" />
+            </div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">
               337 - SPC RELATÓRIO PJ
             </h1>

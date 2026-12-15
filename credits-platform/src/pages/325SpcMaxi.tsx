@@ -1,3 +1,4 @@
+import { ProductTrialBadge } from "@/components/ProductTrialBadge";
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Search, AlertCircle } from "lucide-react";
@@ -18,6 +19,7 @@ import {
   validateCNPJ,
   validateCPF,
 } from "@/utils";
+import { removeDisabledInsumos, useDisabledInsumos } from "@/hooks/useDisabledInsumos";
 
 const DEFAULT_SELECTED = new Set<string>([]);
 
@@ -34,9 +36,16 @@ export default function SpcMaxiPage() {
     new Set(DEFAULT_SELECTED),
   );
 
-  const insumoGroups = useMemo(
+  const baseInsumoGroups = useMemo(
     () => (docType === "CPF" ? CPF_INSUMO_GROUPS : CNPJ_INSUMO_GROUPS),
     [docType],
+  );
+
+  // Insumos desabilitados para o produto no manager não são oferecidos.
+  const disabledInsumos = useDisabledInsumos("325", docType);
+  const insumoGroups = useMemo(
+    () => removeDisabledInsumos(baseInsumoGroups, disabledInsumos),
+    [baseInsumoGroups, disabledInsumos],
   );
 
   const allSelectableIds = useMemo(
@@ -139,7 +148,7 @@ export default function SpcMaxiPage() {
         document: rawClean,
         typeDocument: docType,
         telefone: shouldRequireTelefone ? telefoneClean : undefined,
-        insumos: Array.from(selected),
+        insumos: Array.from(selected).filter((id) => !disabledInsumos.has(id)),
         consultedAt: new Date().toISOString(),
       });
 
@@ -154,9 +163,12 @@ export default function SpcMaxiPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-r from-[#192949] via-[#243871] to-[#3357a5] p-4 shadow-[0_12px_30px_rgba(36,56,113,0.18)] sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="mb-2 inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100">
-              Risco e crédito
-            </p>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <p className="inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100">
+                Risco e crédito
+              </p>
+              <ProductTrialBadge productCode="325" />
+            </div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">
               325 - SPC MAXI
             </h1>
