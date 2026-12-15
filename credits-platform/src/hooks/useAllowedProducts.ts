@@ -58,11 +58,22 @@ async function fetchProductCatalog(): Promise<Array<{ code: string; name: string
  * Produtos liberados para a empresa selecionada no cabeçalho, na ordem e com o nome do banco.
  * Produto inativo fica de fora. Se o catálogo não carregar, usa a ordem e os nomes do código.
  */
+// TODO(mock-produtos): REMOVER quando o 678 estiver cadastrado na tabela `products` e liberado nas empresas.
+// Mock temporário para testar o 678: todos os produtos de PRODUCTS (com a ordem e os nomes do código)
+// aparecem para qualquer empresa. Ignora o catálogo de /api/products e o `company.products` do login.
+// As degustações continuam vindo do login.
+function readMockProducts(): MenuProduct[] {
+  const trials = readProductTrials();
+  return PRODUCTS.map((product) =>
+    trials[product.code] ? { ...product, trial: trials[product.code] } : product,
+  );
+}
+
 export function useAllowedProducts(): MenuProduct[] {
-  const [allowedProducts, setAllowedProducts] = useState(readAllowedProducts);
+  const [mockProducts, setMockProducts] = useState(readMockProducts);
 
   useEffect(() => {
-    const update = () => setAllowedProducts(readAllowedProducts());
+    const update = () => setMockProducts(readMockProducts());
 
     window.addEventListener("storage", update);
     window.addEventListener(COMPANY_CHANGE_EVENT, update);
@@ -72,20 +83,37 @@ export function useAllowedProducts(): MenuProduct[] {
     };
   }, []);
 
-  const { data: catalog } = useQuery({
-    queryKey: ["product-catalog"],
-    queryFn: fetchProductCatalog,
-    staleTime: 60_000,
-    gcTime: 5 * 60_000,
-  });
+  return mockProducts;
 
-  return useMemo(() => {
-    if (!catalog) return allowedProducts;
-
-    const allowedByCode = new Map(allowedProducts.map((product) => [product.code, product]));
-    return catalog.flatMap((item) => {
-      const product = allowedByCode.get(item.code);
-      return product ? [{ ...product, label: item.name }] : [];
-    });
-  }, [allowedProducts, catalog]);
+  // Implementação real (restaurar ao remover o mock acima):
+  //
+  // const [allowedProducts, setAllowedProducts] = useState(readAllowedProducts);
+  //
+  // useEffect(() => {
+  //   const update = () => setAllowedProducts(readAllowedProducts());
+  //
+  //   window.addEventListener("storage", update);
+  //   window.addEventListener(COMPANY_CHANGE_EVENT, update);
+  //   return () => {
+  //     window.removeEventListener("storage", update);
+  //     window.removeEventListener(COMPANY_CHANGE_EVENT, update);
+  //   };
+  // }, []);
+  //
+  // const { data: catalog } = useQuery({
+  //   queryKey: ["product-catalog"],
+  //   queryFn: fetchProductCatalog,
+  //   staleTime: 60_000,
+  //   gcTime: 5 * 60_000,
+  // });
+  //
+  // return useMemo(() => {
+  //   if (!catalog) return allowedProducts;
+  //
+  //   const allowedByCode = new Map(allowedProducts.map((product) => [product.code, product]));
+  //   return catalog.flatMap((item) => {
+  //     const product = allowedByCode.get(item.code);
+  //     return product ? [{ ...product, label: item.name }] : [];
+  //   });
+  // }, [allowedProducts, catalog]);
 }

@@ -125,21 +125,21 @@ export default function Sidebar({
 
   const effectiveMenuGroups = isAdminCompanyOperator
     ? [
-      ...menuGroups,
-      {
-        id: "configuracoes",
-        label: "Configurações",
-        labelIcon: "apps",
-        items: [
-          {
-            id: "usuarios",
-            label: "Usuários",
-            icon: User,
-            path: "/configuracoes/usuarios",
-          },
-        ],
-      },
-    ]
+        ...menuGroups,
+        {
+          id: "configuracoes",
+          label: "Configurações",
+          labelIcon: "apps",
+          items: [
+            {
+              id: "usuarios",
+              label: "Usuários",
+              icon: User,
+              path: "/configuracoes/usuarios",
+            },
+          ],
+        },
+      ]
     : menuGroups;
 
   const allItems = effectiveMenuGroups.flatMap((g) => g.items);
@@ -342,8 +342,9 @@ export default function Sidebar({
                   {sub.trial && (
                     <span
                       // No item ativo o fundo já é laranja: o selo fica branco para não sumir.
-                      className={`ml-auto flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${subActive ? "bg-white text-[#C2622A]" : "bg-amber-400/20 text-amber-300"
-                        }`}
+                      className={`ml-auto flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
+                        subActive ? "bg-white text-[#C2622A]" : "bg-amber-400/20 text-amber-300"
+                      }`}
                       title={trialDescription(sub.trial)}
                     >
                       Degustação

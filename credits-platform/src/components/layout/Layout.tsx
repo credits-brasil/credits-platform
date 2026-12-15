@@ -9,15 +9,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 
 const HEADER_HEIGHT = 68;
-const SEARCH_PATHS = [
-  "325-spc-maxi",
-  "629-spc-positivo-intermediario-pj",
-  "695-spc-mais",
-  "668-spc-avancada-pj",
-  "323-novo-spc-mix-mais",
-  "337-spc-relatorio-pj",
-  "678-spc-positivo-intermediaria-pj",
-].map((product) => `/credito-risco/${product}`);
+const SEARCH_PATHS: string[] = PRODUCTS.map((product) => product.path);
 
 interface LayoutProps {
   children: React.ReactNode;
